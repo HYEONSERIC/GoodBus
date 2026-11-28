@@ -617,3 +617,41 @@ Claude의 SSH 읽기/쓰기가 "Production Reads" 권한 분류기에 막혀, �
 - `tsc --noEmit`(프론트/백엔드)·`npm run lint`·`npm run build`(프론트/백엔드) 전부 통과
 - claude-in-chrome으로 신규가입/기존로그인/왕복/인원모름/잘못된OTP/더블클릭/null-safety/기사측 배지노출/CORS 스코프 전부 실제 조작으로 검증(상세는 `/verify` 실행 결과 참고, 이 대화 세션에 남아있음)
 - 커밋 `a33ef6a`, `aligo` 브랜치 푸시 완료, CI(Frontend/Backend) 초록불. 운영 미배포(다음 배포 때 포함)
+
+# 멤버십 3개월 무료 체험 + 관리자 멤버십 현황 패널 (2026-11-28)
+
+원래 요청: "수수료는 10%로 할건데 멤버십에 처음 가입하면 3개월 동안 구독료 무료로 하고 이후에 결제가 진행되도록, 무료여도 카드는 등록하게 하고, 이런 이벤트가 있는 걸 홈페이지 배너·가입 시 팝업으로 알리면 좋겠다"에 이어, "관리자 화면에서도 멤버십 구독자 현황을 볼 수 있으면 좋겠는데 좋은 아이디어 있어?"로 2차 요청. 두 요청 모두 Plan 모드로 Explore 에이전트 조사(멤버십/빌링키/정기결제 구조, 기존 10% 수수료 설정, 면허증 미등록 팝업 패턴, 관리자 패널 구조) 후 설계, AskUserQuestion으로 범위 확정, 구현 후 실제 브라우저+DB+curl로 전 구간 검증.
+
+## 결정 사항
+
+- 낙찰 수수료(10%)는 이미 `DEFAULT_PLATFORM_COMMISSION_RATE`로 구현돼 있던 기존 정책 그대로 — 이번 요청의 "수수료 10%"는 변경이 아니라 재확인으로 이해, 손대지 않음
+- 체험 대상은 최고 등급(비즈니스) 1개만, 체험 시작은 가입 직후 팝업에서 바로 카드등록+신청(강제 게이트 아님, "나중에 하기" 가능), 상시 제공 혜택(한시적 이벤트 아님), 악용 방지(동일 번호 재가입 반복 등)는 안 함 — 계정 단위 1회 체크만
+- 관리자 멤버십 화면은 "회원 관리 탭에 배지 열 추가" + "전용 탭 신설(통계+목록)" 둘 다, "체험 종료 임박" 강조 포함, 매출 탭에 구독료 매출 통합은 이번 범위 아님, 매출 탭과 달리 서브롤 제한 없이 CustomerSupport 포함 전체 관리자 공개
+
+## 구현
+
+- `server/prisma/schema.prisma`: `MembershipSubscription.isTrial Boolean @default(false)` 추가, `npm run db:push`로 로컬 DB 동기화
+- `server/src/routes/payments.ts`: 신규 `POST /payments/subscribe/trial` — 기존 `/subscribe`와 같은 `withPaymentLock('membership_subscribe', ...)` 재사용, 빌링키 없으면 400, 이미 `MembershipSubscription`이 있으면(상태 무관) 400, 통과 시 `chargeBillingKey` 호출 없이 `isTrial:true` + `nextBillingAt`만 오늘+3개월로 생성하고 `user.membershipPlan`은 즉시 반영
+- `server/src/prisma/run-recurring-billing.ts`: 성공 과금·과금 실패·빌링키 없음 세 분기 모두의 update에 `isTrial: false` 추가 — 신규 분기 없이 기존 "실패 시 Basic 강등" 흐름 그대로 재사용
+- `components/auth/MembershipTrialOfferDialog.tsx`(신규): 가입 직후 모달, 카드 미등록 시 기존 `components/PaymentCardsPanel.tsx`를 그대로 삽입(수정은 `onRegistered` 콜백 prop 1개 추가뿐), `app/signup-business/page.tsx`의 `authAPI.signup()` 성공 직후 띄우고 닫힐 때(신청 완료든 "나중에 하기"든) `/dashboard`로 이동하도록 변경
+- `components/membership/MembershipPlansPanel.tsx`: 체험 미사용(`subscription===null`) 시 비즈니스 카드에 "3개월 무료 체험" 배지+버튼, `isTrial` 활성 시 "체험 중 · ~까지 무료, 이후 자동 결제" 상태 문구
+- `components/MembershipTrialBanner.tsx`(신규) + `app/page.tsx`: 홈페이지 `SiteHeader` 위에 상시 프로모션 배너 1줄 추가(종료일 로직 없음)
+- `server/src/routes/admin.ts`: `GET /admin/users` select에 `membershipPlan` 추가, 신규 `GET /admin/membership/subscribers`(서브롤 제한 없이 `requireRole(Admin)`만, `plan`/`status`는 기존 `parseEnumQuery` 재사용, `isTrial`은 불리언이라 수동 파싱)
+- `components/admin/panels/AdminMembershipPanel.tsx`(신규): `AdminVerificationPanel.tsx` 구조 그대로 재사용(`AdminPanelCard`/`AdminFilterBar`/`AdminAsyncContent`/`AdminStatusBadge`/`adminPersonLabel`) — 통계 카드 4개는 받아온 배열에서 클라이언트 계산(매출 패널의 월별 서버 집계 패턴과 달리 현재 스냅샷이라 더 단순), "7일 이내 임박" 체크 시 해당 행 강조. `components/admin/adminNav.ts`에 서브롤 제한 없는 "멤버십" 항목 추가, `components/admin/panels/AdminUsersPanel.tsx`에 멤버십 배지 열 추가
+
+## 검증 과정에서 확인한 것 (버그 없음)
+
+- 가입→팝업→카드등록(가짜 빌링키)→체험시작 전 구간을 실제 브라우저로 조작, DB로 `isTrial`/`nextBillingAt`(정확히 +3개월)/`user.membershipPlan` 즉시 반영 확인
+- **동시성 프로브**: 같은 세션으로 `POST /payments/subscribe/trial`을 진짜 병렬 서브셸 2개로 발사 → 하나는 200, 하나는 400("이미 이용 중"), DB엔 row 1개만 생성 — `withPaymentLock`이 체크+생성을 제대로 직렬화
+- **권한 프로브**: 신규 관리자 라우트를 Driver 쿠키로 호출 → 403, 쿠키 없이 → 401
+- **잘못된 쿼리값 프로브**: `plan=business`(소문자), `status=bogus`, `isTrial=1` 전부 크래시 없이 "필터 없음"으로 안전 처리 — 이 레포가 과거에 겪은 "req.query를 enum으로 그대로 캐스팅해 요청이 멈추는" 함정이 이번엔 재발하지 않음(기존 `parseEnumQuery` 그대로 재사용한 덕분)
+- 정기결제 크론을 로컬에서 직접 실행해 가짜 빌링키 과금 실패 → `past_due` + `isTrial:false` + Basic 강등까지 DB로 확인
+- 체험종료일이 이미 지난(음수) 케이스도 "7일 이내 임박" 필터/강조에 정상 포함되는지, 빈 상태(필터링 결과 0건)가 깨지지 않고 렌더되는지, `admin@example.com`(Super)과 CustomerSupport 서브롤 계정 둘 다로 "멤버십" 탭 접근 가능(매출 탭은 CustomerSupport에게 숨겨짐)한지까지 확인
+- **의도적으로 검증 못 한 것**: 체험 종료 후 실제 카드로 첫 결제가 **성공**하는 경로 — 진짜 나이스페이 샌드박스 테스트카드가 없어 재현 불가(실패 경로는 확인함)
+
+## 산출물
+
+- 신규 파일 3개(`components/MembershipTrialBanner.tsx`, `components/admin/panels/AdminMembershipPanel.tsx`, `components/auth/MembershipTrialOfferDialog.tsx`), 수정 14개(스키마·결제 라우트·크론·관리자 라우트·타입·API 클라이언트·멤버십 패널·관리자 네비/패널 2개·회원가입 페이지·홈페이지·결제카드패널)
+- `tsc --noEmit`(프론트/백엔드)·`npm run lint`·`npm run build`(프론트/백엔드) 전부 통과
+- `.claude/skills/verify/SKILL.md`가 2026-09-29 PG 교체(토스→나이스페이) 이전 정보로 남아있던 걸 이번에 실제로 가짜 빌링키 기법을 쓰면서 발견해 나이스페이 기준으로 고침
+- 커밋 `72300a4`, `aligo` 브랜치. 로컬 커밋만 존재 — 푸시·배포 전
