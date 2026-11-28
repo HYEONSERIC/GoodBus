@@ -17,6 +17,7 @@ import { AdminLoadingSkeleton } from '@/components/admin/AdminLoadingSkeleton';
 import { AdminStatusBadge } from '@/components/admin/AdminStatusBadge';
 import { formatManWon } from '@/lib/adminRevenueDisplay';
 import { adminPersonLabel } from '@/lib/adminPersonLabel';
+import { getMembershipDisplayLabel } from '@/lib/membershipPlans';
 
 export function AdminUsersPanel() {
   const {
@@ -113,6 +114,7 @@ export function AdminUsersPanel() {
                                     <th className="py-2.5 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">역할</th>
                                     <th className="py-2.5 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">상태</th>
                                     <th className="py-2.5 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">가입일</th>
+                                    <th className="py-2.5 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">멤버십</th>
                                     <th className="py-2.5 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">관리</th>
                                 </tr>
                             </thead>
@@ -120,7 +122,7 @@ export function AdminUsersPanel() {
                                 {users.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={5}
+                                            colSpan={6}
                                             className="py-8 text-center text-sm text-slate-500"
                                         >
                                             조건에 맞는 회원이 없습니다. 역할·상태 필터나 검색어를 조정해 보세요.
@@ -153,6 +155,20 @@ export function AdminUsersPanel() {
                                             {new Date(
                                                 user.createdAt
                                             ).toLocaleDateString()}
+                                        </td>
+                                        <td className="py-3 pr-4">
+                                            <AdminStatusBadge
+                                                tone={
+                                                    user.membershipPlan ===
+                                                    'Basic'
+                                                        ? 'neutral'
+                                                        : 'info'
+                                                }
+                                            >
+                                                {getMembershipDisplayLabel(
+                                                    user.membershipPlan,
+                                                )}
+                                            </AdminStatusBadge>
                                         </td>
                                         <td
                                             className="py-3 pr-4"

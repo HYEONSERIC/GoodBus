@@ -116,7 +116,7 @@ async function processMembershipSubscriptions() {
             await prisma.$transaction([
                 prisma.membershipSubscription.update({
                     where: { userId: subscription.userId },
-                    data: { status: 'past_due' },
+                    data: { status: 'past_due', isTrial: false },
                 }),
                 prisma.user.update({
                     where: { id: subscription.userId },
@@ -164,6 +164,7 @@ async function processMembershipSubscriptions() {
                     data: {
                         plan: billedPlan,
                         pendingPlan: null,
+                        isTrial: false,
                         nextBillingAt: addOneMonth(subscription.nextBillingAt),
                     },
                 }),
@@ -192,7 +193,7 @@ async function processMembershipSubscriptions() {
                 }),
                 prisma.membershipSubscription.update({
                     where: { userId: subscription.userId },
-                    data: { status: 'past_due' },
+                    data: { status: 'past_due', isTrial: false },
                 }),
                 prisma.user.update({
                     where: { id: subscription.userId },

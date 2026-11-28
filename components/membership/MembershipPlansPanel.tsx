@@ -10,6 +10,7 @@ type SubscriptionStatus = {
     plan?: string;
     pendingPlan?: string | null;
     status: 'active' | 'past_due' | 'cancelled';
+    isTrial?: boolean;
     nextBillingAt: string;
 } | null;
 
@@ -33,7 +34,9 @@ export function MembershipPlansPanel({
     const [openMembership, setOpenMembership] = useState<string | null>(null);
     const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
     const [subscription, setSubscription] = useState<SubscriptionStatus>(null);
+    const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
     const [acknowledgedChange, setAcknowledgedChange] = useState(false);
+    const [startingTrial, setStartingTrial] = useState(false);
 
     const currentPlanId = (currentPlanName || 'Basic').toLowerCase();
     const currentPlanCard = BIDDER_MEMBERSHIP_PLANS.find(
@@ -44,14 +47,39 @@ export function MembershipPlansPanel({
     const pendingPlanCard = pendingPlanId
         ? BIDDER_MEMBERSHIP_PLANS.find((p) => p.id === pendingPlanId)
         : null;
+    // 신규 가입 혜택(비즈니스 3개월 무료 체험)은 이 계정에 MembershipSubscription
+    // row가 생긴 적이 아예 없을 때만 가능 — 가입 직후 팝업을 건너뛴 사용자도
+    // 대시보드에서 한 번 더 시작할 수 있게 여기서도 같은 조건을 노출한다.
+    const trialEligible = subscriptionLoaded && subscription === null;
 
     function loadSubscriptionStatus() {
         paymentsAPI
             .getSubscriptionStatus()
-            .then((res: { subscription: SubscriptionStatus }) =>
-                setSubscription(res.subscription),
-            )
-            .catch(() => setSubscription(null));
+            .then((res: { subscription: SubscriptionStatus }) => {
+                setSubscription(res.subscription);
+                setSubscriptionLoaded(true);
+            })
+            .catch(() => {
+                setSubscription(null);
+                setSubscriptionLoaded(true);
+            });
+    }
+
+    async function handleStartTrial() {
+        setStartingTrial(true);
+        try {
+            await paymentsAPI.subscribeTrial();
+            alert('3개월 무료 체험이 시작되었습니다.');
+            window.location.reload();
+        } catch (e) {
+            alert(
+                e instanceof Error
+                    ? e.message
+                    : '체험 시작에 실패했습니다. 결제 카드가 등록되어 있는지 확인해주세요.',
+            );
+        } finally {
+            setStartingTrial(false);
+        }
     }
 
     useEffect(() => {
@@ -184,9 +212,11 @@ export function MembershipPlansPanel({
                                         <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-medium text-white">
                                             {isCancelledGracePeriod
                                                 ? '해지 예정'
-                                                : pendingPlanId
-                                                  ? '전환 예정 있음'
-                                                  : '이용중'}
+                                                : subscription?.isTrial
+                                                  ? '체험 중'
+                                                  : pendingPlanId
+                                                    ? '전환 예정 있음'
+                                                    : '이용중'}
                                         </span>
                                     )}
                                     {isPendingTarget && (
@@ -194,6 +224,13 @@ export function MembershipPlansPanel({
                                             전환 예정
                                         </span>
                                     )}
+                                    {!isActive &&
+                                        plan.id === 'business' &&
+                                        trialEligible && (
+                                            <span className="rounded-full bg-[#2563eb] px-2 py-0.5 text-[10px] font-medium text-white">
+                                                3개월 무료 체험 가능
+                                            </span>
+                                        )}
                                 </span>
                                 <span className="text-sm text-gray-600">
                                     {plan.price}
@@ -234,7 +271,9 @@ export function MembershipPlansPanel({
                                     ) : isActive ? (
                                         <div className="space-y-2">
                                             <p className="rounded-md bg-gray-100 py-3 text-center text-sm font-medium text-gray-700">
-                                                현재 이용 중인 멤버십입니다
+                                                {subscription?.isTrial
+                                                    ? `체험 중 · ${formatDate(subscription.nextBillingAt)}까지 무료, 이후 자동 결제`
+                                                    : '현재 이용 중인 멤버십입니다'}
                                             </p>
                                             {pendingPlanCard && (
                                                 <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
@@ -358,20 +397,59 @@ export function MembershipPlansPanel({
                                             </Button>
                                         </div>
                                     ) : plan.id === 'basic' ? null : (
-                                        <Button
-                                            className="w-full"
-                                            disabled={busyPlanId === plan.id}
-                                            onClick={() =>
-                                                handleSelectPlan(
-                                                    plan.id,
-                                                    false,
-                                                )
-                                            }
-                                        >
-                                            {busyPlanId === plan.id
-                                                ? '처리 중…'
-                                                : '멤버십 선택'}
-                                        </Button>
+                                        <div className="space-y-2">
+                                            {plan.id === 'business' &&
+                                                trialEligible && (
+                                                    <>
+                                                        <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
+                                                            신규 가입 혜택 —
+                                                            결제 카드만
+                                                            등록하면 비즈니스
+                                                            멤버십을 3개월간
+                                                            무료로 체험할 수
+                                                            있어요. 체험 종료
+                                                            후 자동으로 월{' '}
+                                                            {plan.price}이
+                                                            결제됩니다.
+                                                        </p>
+                                                        <Button
+                                                            className="w-full bg-[#2563eb] hover:bg-[#1d4ed8]"
+                                                            disabled={
+                                                                startingTrial
+                                                            }
+                                                            onClick={
+                                                                handleStartTrial
+                                                            }
+                                                        >
+                                                            {startingTrial
+                                                                ? '체험 시작 중…'
+                                                                : '3개월 무료 체험 시작하기'}
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            <Button
+                                                variant={
+                                                    plan.id === 'business' &&
+                                                    trialEligible
+                                                        ? 'outline'
+                                                        : 'default'
+                                                }
+                                                className="w-full"
+                                                disabled={
+                                                    busyPlanId === plan.id
+                                                }
+                                                onClick={() =>
+                                                    handleSelectPlan(
+                                                        plan.id,
+                                                        false,
+                                                    )
+                                                }
+                                            >
+                                                {busyPlanId === plan.id
+                                                    ? '처리 중…'
+                                                    : '멤버십 선택'}
+                                            </Button>
+                                        </div>
                                     )}
                                     {plan.id !== 'basic' && (
                                         <p className="text-center text-xs text-gray-500">

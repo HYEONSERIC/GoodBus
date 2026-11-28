@@ -59,6 +59,15 @@ function addOneMonth(date: Date): Date {
     return next;
 }
 
+function addMonths(date: Date, months: number): Date {
+    const next = new Date(date);
+    next.setMonth(next.getMonth() + months);
+    return next;
+}
+
+const TRIAL_PLAN: 'Business' = 'Business';
+const TRIAL_DURATION_MONTHS = 3;
+
 /**
  * Query-string values are attacker-controlled. Prisma throws PrismaClientValidationError
  * for enum values outside the schema, which — with no try/catch on these routes and no
@@ -566,6 +575,82 @@ router.post(
                     .json({ error: 'Invalid input', details: error.errors });
             }
             console.error('Subscribe error:', error);
+            res.status(500).json({ error: 'Internal server error' });
+        }
+    },
+);
+
+// 신규 가입 혜택: 비즈니스 멤버십 3개월 무료 체험. 기존 /subscribe와 달리
+// 생성 시점에는 과금하지 않고 nextBillingAt만 3개월 뒤로 잡아둔다 — 그 날짜가
+// 되면 정기결제 크론(run-recurring-billing.ts)이 기존 과금 로직을 그대로 타며
+// 첫 실과금을 진행한다.
+router.post(
+    '/subscribe/trial',
+    requireAuth,
+    requireRole(UserRole.Driver, UserRole.BusCompany),
+    async (req, res) => {
+        try {
+            const result = await withPaymentLock(
+                req.user!.userId,
+                'membership_subscribe',
+                async (tx) => {
+                    const billingKey = await tx.billingKey.findUnique({
+                        where: { userId: req.user!.userId },
+                    });
+                    if (!billingKey) {
+                        return {
+                            ok: false as const,
+                            status: 400,
+                            body: { error: '결제 카드를 먼저 등록해주세요' },
+                        };
+                    }
+
+                    const existingSubscription =
+                        await tx.membershipSubscription.findUnique({
+                            where: { userId: req.user!.userId },
+                        });
+                    if (existingSubscription) {
+                        return {
+                            ok: false as const,
+                            status: 400,
+                            body: {
+                                error:
+                                    '이미 멤버십을 이용 중이거나 체험 혜택을 사용하셨습니다',
+                            },
+                        };
+                    }
+
+                    const nextBillingAt = addMonths(
+                        new Date(),
+                        TRIAL_DURATION_MONTHS,
+                    );
+                    const subscription = await tx.membershipSubscription.create(
+                        {
+                            data: {
+                                userId: req.user!.userId,
+                                plan: TRIAL_PLAN,
+                                status: 'active',
+                                isTrial: true,
+                                nextBillingAt,
+                            },
+                        },
+                    );
+                    await tx.user.update({
+                        where: { id: req.user!.userId },
+                        data: { membershipPlan: TRIAL_PLAN },
+                    });
+
+                    return { ok: true as const, subscription };
+                },
+            );
+
+            if (!result.ok) {
+                return res.status(result.status).json(result.body);
+            }
+
+            res.json({ subscription: result.subscription });
+        } catch (error) {
+            console.error('Subscribe trial error:', error);
             res.status(500).json({ error: 'Internal server error' });
         }
     },

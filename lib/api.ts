@@ -66,7 +66,9 @@ async function fetchAPI(endpoint: string, options?: RequestInit) {
     }
 }
 
-function toQuery(params?: Record<string, string | number | undefined>) {
+function toQuery(
+    params?: Record<string, string | number | boolean | undefined>,
+) {
     if (!params) return '';
 
     const query = new URLSearchParams(
@@ -194,6 +196,10 @@ export const paymentsAPI = {
         fetchAPI('/payments/subscribe', {
             method: 'POST',
             body: JSON.stringify({ plan, acknowledgedPlanChange }),
+        }),
+    subscribeTrial: async () =>
+        fetchAPI('/payments/subscribe/trial', {
+            method: 'POST',
         }),
     cancelSubscription: async () =>
         fetchAPI('/payments/subscribe/cancel', {
@@ -351,6 +357,11 @@ export const adminAPI = {
         search?: string;
         userId?: string;
     }) => fetchAPI(`/admin/notification-history${toQuery(params)}`),
+    getMembershipSubscribers: async (params?: {
+        plan?: string;
+        status?: string;
+        isTrial?: boolean;
+    }) => fetchAPI(`/admin/membership/subscribers${toQuery(params)}`),
     getVerifications: async (params?: { type?: string; status?: string }) => {
         const query = params
             ? `?${new URLSearchParams(

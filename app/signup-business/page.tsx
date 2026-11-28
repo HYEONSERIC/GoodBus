@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthScaffold } from '@/components/auth/AuthScaffold';
+import { MembershipTrialOfferDialog } from '@/components/auth/MembershipTrialOfferDialog';
 import { authAPI } from '@/lib/api';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -25,6 +26,10 @@ export default function SignupBusinessPage() {
     const [resendCooldown, setResendCooldown] = useState(0);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [trialOfferUser, setTrialOfferUser] = useState<{
+        id: string;
+        role: 'Driver' | 'BusCompany';
+    } | null>(null);
 
     useEffect(() => {
         if (resendCooldown <= 0) return;
@@ -80,7 +85,7 @@ export default function SignupBusinessPage() {
 
         setLoading(true);
         try {
-            await authAPI.signup({
+            const { user } = await authAPI.signup({
                 role: accountType,
                 phoneNumber,
                 phoneOtpCode: phoneCode,
@@ -88,7 +93,7 @@ export default function SignupBusinessPage() {
                 companyName:
                     accountType === 'BusCompany' ? companyName.trim() : undefined,
             });
-            router.push('/dashboard');
+            setTrialOfferUser({ id: user.id, role: accountType });
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : '가입에 실패했습니다.');
         } finally {
@@ -214,6 +219,15 @@ export default function SignupBusinessPage() {
                     </Button>
                 </form>
             </div>
+
+            {trialOfferUser && (
+                <MembershipTrialOfferDialog
+                    open
+                    userId={trialOfferUser.id}
+                    role={trialOfferUser.role}
+                    onClose={() => router.push('/dashboard')}
+                />
+            )}
         </AuthScaffold>
     );
 }

@@ -12,6 +12,8 @@ import {
     SupportPostKind,
     TripStatus,
     NotificationType,
+    MembershipPlan,
+    SubscriptionStatus,
     Prisma,
 } from '@prisma/client';
 import {
@@ -206,6 +208,7 @@ router.get('/users', requireAuth, requireRole(UserRole.Admin), async (req, res) 
             status: true,
             adminRole: true,
             createdAt: true,
+            membershipPlan: true,
         },
         orderBy: { createdAt: 'desc' },
         // 프론트(AdminUsersPanel)가 전량 배열을 기대하는 구조라 페이지네이션
@@ -216,6 +219,69 @@ router.get('/users', requireAuth, requireRole(UserRole.Admin), async (req, res) 
 
     res.json({ users });
 });
+
+// 매출·거래 탭과 달리 서브롤 제한 없음 — CS도 "누가 체험 중/이탈 임박인지"
+// 먼저 보고 연락할 일이 많아 전체 관리자에게 공개한다.
+router.get(
+    '/membership/subscribers',
+    requireAuth,
+    requireRole(UserRole.Admin),
+    async (req, res) => {
+        const { plan, status, isTrial } = req.query;
+
+        const subscribers = await prisma.membershipSubscription.findMany({
+            where: {
+                plan: plan ? parseEnumQuery(MembershipPlan, plan) : undefined,
+                status: status
+                    ? parseEnumQuery(SubscriptionStatus, status)
+                    : undefined,
+                isTrial:
+                    isTrial === 'true'
+                        ? true
+                        : isTrial === 'false'
+                          ? false
+                          : undefined,
+            },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        email: true,
+                        phoneNumber: true,
+                        displayName: true,
+                        companyName: true,
+                        role: true,
+                        billingKey: { select: { id: true } },
+                    },
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 1000,
+        });
+
+        res.json({
+            subscribers: subscribers.map((s) => ({
+                id: s.id,
+                plan: s.plan,
+                status: s.status,
+                isTrial: s.isTrial,
+                nextBillingAt: s.nextBillingAt,
+                cancelledAt: s.cancelledAt,
+                createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                user: {
+                    id: s.user.id,
+                    email: s.user.email,
+                    phoneNumber: s.user.phoneNumber,
+                    displayName: s.user.displayName,
+                    companyName: s.user.companyName,
+                    role: s.user.role,
+                },
+                billingKeyRegistered: s.user.billingKey != null,
+            })),
+        });
+    },
+);
 
 router.get(
     '/notification-history',

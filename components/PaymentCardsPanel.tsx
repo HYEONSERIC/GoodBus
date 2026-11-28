@@ -46,9 +46,11 @@ function isValidLuhn(cardNo: string): boolean {
 export function PaymentCardsPanel({
     userId,
     role,
+    onRegistered,
 }: {
     userId?: string;
     role: 'Driver' | 'BusCompany';
+    onRegistered?: () => void;
 }) {
     const [status, setStatus] = useState<BillingKeyStatus | null>(null);
     const [busy, setBusy] = useState(false);
@@ -147,6 +149,7 @@ export function PaymentCardsPanel({
             resetForm();
             const res = await paymentsAPI.getBillingKeyStatus();
             setStatus(res);
+            onRegistered?.();
         } catch (e) {
             setFormError(e instanceof Error ? e.message : '카드 등록에 실패했습니다.');
         } finally {

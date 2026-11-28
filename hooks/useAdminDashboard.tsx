@@ -34,6 +34,7 @@ import type {
     SupportInquiryListStatus,
     VerificationRow,
     AdminRevenueStatsResponse,
+    AdminMembershipSubscriber,
 } from '@/types/admin';
 import {
     buildMonthOptions,
@@ -116,6 +117,16 @@ function useAdminDashboardState() {
     const [verificationReason, setVerificationReason] = useState<{
         [key: string]: string;
     }>({});
+    const [membershipSubscribers, setMembershipSubscribers] = useState<
+        AdminMembershipSubscriber[]
+    >([]);
+    const [membershipLoading, setMembershipLoading] = useState(false);
+    const [membershipError, setMembershipError] = useState('');
+    const [membershipPlanFilter, setMembershipPlanFilter] = useState('');
+    const [membershipStatusFilter, setMembershipStatusFilter] = useState('');
+    const [membershipTrialOnly, setMembershipTrialOnly] = useState(false);
+    const [membershipEndingSoonOnly, setMembershipEndingSoonOnly] =
+        useState(false);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [supportPosts, setSupportPosts] = useState<SupportAdminPostRow[]>(
         [],
@@ -277,6 +288,13 @@ function useAdminDashboardState() {
             void loadRevenueStats();
         }
         if (
+            activeTab === 'membership' &&
+            membershipSubscribers.length === 0 &&
+            !membershipLoading
+        ) {
+            void loadMembershipSubscribers();
+        }
+        if (
             activeTab === 'auditLog' &&
             auditLogs.length === 0 &&
             !auditLogLoading
@@ -299,6 +317,13 @@ function useAdminDashboardState() {
         // 매 렌더 재호출 루프 위험이 있다.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [verificationType, verificationStatus]);
+
+    useEffect(() => {
+        if (activeTab === 'membership') {
+            void loadMembershipSubscribers();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [membershipPlanFilter, membershipStatusFilter, membershipTrialOnly]);
 
     useEffect(() => {
         if (activeTab !== 'faq') return;
@@ -638,6 +663,25 @@ function useAdminDashboardState() {
         }
     };
 
+    const loadMembershipSubscribers = async () => {
+        setMembershipLoading(true);
+        try {
+            const data = await adminAPI.getMembershipSubscribers({
+                plan: membershipPlanFilter || undefined,
+                status: membershipStatusFilter || undefined,
+                isTrial: membershipTrialOnly || undefined,
+            });
+            setMembershipSubscribers(data.subscribers || []);
+            setMembershipError('');
+        } catch (err: unknown) {
+            setMembershipError(
+                getErrorMessage(err, '구독자 목록을 불러오지 못했습니다.'),
+            );
+        } finally {
+            setMembershipLoading(false);
+        }
+    };
+
     const updateVerificationStatus = async (
         user: VerificationRow,
         status: 'approved' | 'rejected',
@@ -758,6 +802,18 @@ function useAdminDashboardState() {
         setVerificationLoading,
         verificationReason,
         setVerificationReason,
+        membershipSubscribers,
+        membershipLoading,
+        membershipError,
+        membershipPlanFilter,
+        setMembershipPlanFilter,
+        membershipStatusFilter,
+        setMembershipStatusFilter,
+        membershipTrialOnly,
+        setMembershipTrialOnly,
+        membershipEndingSoonOnly,
+        setMembershipEndingSoonOnly,
+        loadMembershipSubscribers,
         previewUrl,
         setPreviewUrl,
         supportPosts,

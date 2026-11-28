@@ -14,6 +14,7 @@ export type AdminTabId =
     | 'notifications'
     | 'verification'
     | 'revenue'
+    | 'membership'
     | 'faq'
     | 'adminCreate'
     | 'auditLog';
@@ -159,6 +160,20 @@ export interface AdminUser {
     role: string;
     status: 'Active' | 'Blocked';
     createdAt: string;
+    membershipPlan: string;
+}
+
+export interface AdminMembershipSubscriber {
+    id: string;
+    plan: string;
+    status: 'active' | 'past_due' | 'cancelled';
+    isTrial: boolean;
+    nextBillingAt: string;
+    cancelledAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+    user: AdminPersonRef & { role: string };
+    billingKeyRegistered: boolean;
 }
 
 export interface PassengerTripSummary {

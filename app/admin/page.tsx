@@ -10,6 +10,7 @@ import { AdminBidsPanel } from '@/components/admin/panels/AdminBidsPanel';
 import { AdminNotificationsPanel } from '@/components/admin/panels/AdminNotificationsPanel';
 import { AdminVerificationPanel } from '@/components/admin/panels/AdminVerificationPanel';
 import { AdminRevenuePanel } from '@/components/admin/panels/AdminRevenuePanel';
+import { AdminMembershipPanel } from '@/components/admin/panels/AdminMembershipPanel';
 import { AdminFaqPanel } from '@/components/admin/panels/AdminFaqPanel';
 import { AdminCreatePanel } from '@/components/admin/panels/AdminCreatePanel';
 import { AdminAuditLogPanel } from '@/components/admin/panels/AdminAuditLogPanel';
@@ -72,6 +73,7 @@ function AdminPageContent() {
             {activeTab === 'revenue' && adminRole !== 'CustomerSupport' && (
                 <AdminRevenuePanel />
             )}
+            {activeTab === 'membership' && <AdminMembershipPanel />}
             {activeTab === 'faq' && <AdminFaqPanel />}
             {activeTab === 'adminCreate' && adminRole === 'Super' && (
                 <AdminCreatePanel />

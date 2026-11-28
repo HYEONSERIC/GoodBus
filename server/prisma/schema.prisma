@@ -286,6 +286,7 @@ model MembershipSubscription {
   plan          MembershipPlan
   pendingPlan   MembershipPlan?
   status        SubscriptionStatus @default(active)
+  isTrial       Boolean            @default(false)
   nextBillingAt DateTime
   cancelledAt   DateTime?
   createdAt     DateTime           @default(now())

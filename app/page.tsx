@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SiteHeader } from '@/components/marketing/SiteHeader';
 import { SiteFooter } from '@/components/marketing/SiteFooter';
+import { MembershipTrialBanner } from '@/components/MembershipTrialBanner';
 import { BUSINESS_INFO, SITE_NAME, SITE_URL } from '@/lib/siteConfig';
 
 const structuredData = [
@@ -87,6 +88,7 @@ export default function Home() {
                     __html: JSON.stringify(structuredData),
                 }}
             />
+            <MembershipTrialBanner />
             <SiteHeader />
 
             <main>
