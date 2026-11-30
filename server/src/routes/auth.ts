@@ -289,8 +289,11 @@ router.post('/phone/request-otp', otpRequestRateLimiter, async (req, res) => {
 
         const sms = await sendOtpSms(phoneNumber, issued.code);
         if (!sms.ok) {
+            // Cloudflare가 origin 502/504를 자체 에러 페이지로 덮어써서 실제
+            // 에러 메시지가 사용자에게 전달되지 않는다 — 다른 외부 제공사(나이스페이)
+            // 거부와 동일하게 400으로 응답해 JSON 바디가 그대로 통과되게 한다.
             return res
-                .status(502)
+                .status(400)
                 .json({ error: '인증번호 발송에 실패했습니다' });
         }
 
