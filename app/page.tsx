@@ -176,7 +176,7 @@ export default function Home() {
                                     variant="outline"
                                     className="mt-5 h-9 w-full rounded-xl border-stone-200 text-sm font-medium text-stone-700 group-hover:border-[#2563eb]/40 group-hover:text-[#1e40af]"
                                 >
-                                    <Link href="/signup">
+                                    <Link href="/quote">
                                         가격비교
                                         <ArrowRight className="size-3.5" />
                                     </Link>
@@ -312,7 +312,7 @@ export default function Home() {
                             size="lg"
                             className="relative h-12 w-full shrink-0 rounded-full bg-[#2563eb] px-7 text-base text-white shadow-sm shadow-[#2563eb]/30 hover:bg-[#1d4ed8] sm:w-auto"
                         >
-                            <Link href="/signup">
+                            <Link href="/quote">
                                 무료로 시작하기
                                 <ArrowRight className="size-4" />
                             </Link>
