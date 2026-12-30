@@ -655,3 +655,41 @@ Claude의 SSH 읽기/쓰기가 "Production Reads" 권한 분류기에 막혀, �
 - `tsc --noEmit`(프론트/백엔드)·`npm run lint`·`npm run build`(프론트/백엔드) 전부 통과
 - `.claude/skills/verify/SKILL.md`가 2026-09-29 PG 교체(토스→나이스페이) 이전 정보로 남아있던 걸 이번에 실제로 가짜 빌링키 기법을 쓰면서 발견해 나이스페이 기준으로 고침
 - 커밋 `72300a4`, `aligo` 브랜치. 로컬 커밋만 존재 — 푸시·배포 전
+
+# 홈페이지 PC 시안 반영 (2026-12-30)
+
+원래 요청: "/Users/hyeonsu/Desktop/개발/버스대절_PC_A안.pdf 우리 홈페이지 개선안인데 이렇게 반영을 해보고 싶어 ... 가격 비교 버튼 눌렀을때 지금 무료여정 등록하기에 들어가서 링크되는 페이지로 이동하게 세팅해줄수있어?" — PDF 시안을 보고 바로 전체를 다 반영하기 전에, 시안 안의 "먼저 다녀온 분들의 후기"(시안 자체가 "실제 후기 아님"이라 명시한 가짜 문구)·통계 플레이스홀더(`[0,000]` 등)·일러스트 에셋 유무 세 가지를 AskUserQuestion으로 먼저 확정. 사용자가 일러스트는 SVG 코드로 직접 전달하겠다고 해 `busrent-home-a.zip`(README.md/home-a.html/Illustrations.tsx/svg 14개)을 받아 그 README의 "공개 전에 바꿀 것" 지침(플레이스홀더 숫자 실값 교체, 가짜 후기 10개는 실제 후기 쌓이기 전엔 숨길 것)을 그대로 따름.
+
+## 결정 사항
+
+- 후기 섹션: 시안의 가짜 후기 10개는 쓰지 않음. 대신 서비스에 이미 있던(그러나 어느 라우트에서도 공개 노출되지 않던) 실제 `TripReview` 모델을 연결해, 코멘트 있는 실제 후기만 최신순으로 보여주고 0건이면 섹션 자체를 숨김 — 새 리뷰 시스템을 만드는 건 이번 범위 밖
+- 통계 숫자(누적 여정 수 등)·차종별 최저가: 전부 실 DB 값 연동 (사용자 확정)
+- 일러스트: 새로 그리지 않고 사용자가 전달한 SVG/`Illustrations.tsx`를 그대로 사용
+- 시안의 모든 CTA(가격비교/용도 카드/45명 초과 안내)는 `/quote`로 연결 — 회원가입/로그인은 이미 올바르게 연결돼 있어 손대지 않음
+
+## 구현
+
+- `components/marketing/Illustrations.tsx`(신규): 사용자가 전달한 파일 그대로 복사(수정 없음)
+- `components/marketing/HomeMockup.module.css`(신규): Tailwind만으로 표현하기 번거로운 부분만 — 3단계 진행과정 도로가 끊김 없이 이어지는 효과(그리드 gap 0 + overflow-visible), 용도별 섹션의 `--dx`/`--dy` 커스텀 프로퍼티 기반 스큐/클립패스 창문버스 합성 + 풀블리드 네거티브마진 바닥 띠, 후기 티켓의 펀치홀+점선 절취선
+- `server/src/routes/public.ts`(신규, `/public`에 마운트): 인증 불필요 읽기 전용 API 3개, `createIpRateLimiter`로 분당 60회 제한
+    - `GET /vehicle-pricing` — 차종(`busSize`)별 낙찰(`status:'awarded'`) 입찰가 최솟값
+    - `GET /stats` — 이미 출발한(`dateTime<=now`) 낙찰 여정 수, 심사 통과(`driverLicenseStatus`/`companyRegistrationStatus = approved`) 기사+회사 수, 입찰 1건 이상 받은 여정 기준 평균 입찰 건수·평균 첫 입찰 소요시간(분)
+    - `GET /reviews` — `TripReview`에서 코멘트 있는 최신 리뷰, 승객 이름은 성 1글자+○ 마스킹, 출발지/도착지는 `coarsenLocation()`으로 주소 앞 2토큰(시/도+시/군/구)만 남겨 축약
+- `lib/api.ts`: `publicAPI`(`getVehiclePricing`/`getHomepageStats`/`getLatestReviews`) 신규 추가
+- `components/marketing/VehiclePriceBays.tsx`/`HomepageStats.tsx`/`LatestReviews.tsx`(전부 신규, `'use client'`): 각자 독립적으로 자기 데이터만 fetch(기존 대시보드 훅들과 동일한 "컴포넌트별 독립 fetch" 관행), 로딩 중엔 레이아웃 흔들림 없이 빈 자리만 비워둠
+- `components/marketing/UseCaseWindowBus.tsx`(신규, 서버 컴포넌트, fetch 없음): 용도별 4개 카드 + 운전석/바퀴/앞면 일러스트 조합
+- `app/page.tsx`: 기존 다크 비디오 히어로·"선택하는 이유" 카드 그리드 전부 제거, 위 컴포넌트들로 재조립
+- 후기 카드 가운데 정렬(사용자 1차 확인 피드백으로 추가 수정): 바깥 스크롤 컨테이너는 그대로 두고 안쪽에 `w-fit min-w-full justify-center` 플렉스 박스를 하나 더 둬서 — 카드 합이 컨테이너보다 좁으면 안쪽 박스가 `min-w-full`로 컨테이너 폭만큼 넓어지고 그 안에서 `justify-center`가 가운데 정렬, 카드가 늘어나 넘치면 `w-fit`이 이겨서 자연스러운 좌측기준 스크롤로 전환(`justify-content:center`+`overflow-x:auto`를 바로 같이 쓰면 왼쪽 넘친 부분으로 스크롤이 안 되는 알려진 CSS 함정을 피함)
+
+## 검증 과정에서 확인한 것 (버그 없음)
+
+- 로컬 DB(테스트 낙찰 7건)로 세 API를 curl로 직접 확인 — 응답 형태·값 전부 정상. 이 과정에서 `origin`/`destination`이 시안 가정(동대구역·경주 같은 지명)과 달리 실제로는 지번까지 포함한 상세 주소라는 걸 발견해 `coarsenLocation()` 축약을 추가로 설계·반영(원래 계획엔 없던 보완)
+- 브라우저로 전체 페이지 스크롤 — 일러스트 위치, 3단계 도로 이어짐, 용도별 창문버스 합성, 후기 티켓 펀치홀까지 시안과 대조. 콘솔 에러 없음(`read_console_messages`로 확인)
+- `가격비교` 버튼 클릭 → 실제로 `/quote` 이동 확인
+- 후기 가운데 정렬 수정 후 재확인 — 카드 2개뿐인 상태에서 가운데 정렬됨
+
+## 산출물
+
+- 신규 파일 7개(`Illustrations.tsx`, `HomeMockup.module.css`, `VehiclePriceBays.tsx`, `HomepageStats.tsx`, `UseCaseWindowBus.tsx`, `LatestReviews.tsx`, `server/src/routes/public.ts`), 수정 3개(`app/page.tsx`, `lib/api.ts`, `server/src/index.ts`)
+- `tsc --noEmit`(프론트/백엔드)·`eslint`·`next build`·`server build` 전부 통과
+- 커밋 전 — 이번에 `aligo` 브랜치에 커밋 예정, 푸시·배포는 사용자 확인 후

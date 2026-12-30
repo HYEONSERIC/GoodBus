@@ -19,6 +19,7 @@ import profileRoutes from './routes/profile';
 import supportRoutes from './routes/support';
 import reviewsRoutes from './routes/reviews';
 import paymentsRoutes from './routes/payments';
+import publicRoutes from './routes/public';
 import { handleNicepayWebhook } from './routes/paymentsWebhook';
 
 const app = express();
@@ -83,6 +84,7 @@ app.use('/profile', profileRoutes);
 app.use('/support', supportRoutes);
 app.use('/reviews', reviewsRoutes);
 app.use('/payments', paymentsRoutes);
+app.use('/public', publicRoutes);
 
 Sentry.setupExpressErrorHandler(app);
 

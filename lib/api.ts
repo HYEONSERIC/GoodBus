@@ -512,6 +512,45 @@ export const reviewsAPI = {
         }>,
 };
 
+export type PublicVehiclePricing = {
+    small: number | null;
+    medium: number | null;
+    large: number | null;
+};
+
+export type PublicHomepageStats = {
+    totalTrips: number;
+    verifiedPartners: number;
+    avgBidsPerTrip: number | null;
+    avgFirstBidMinutes: number | null;
+    asOf: string;
+};
+
+export type PublicReview = {
+    id: string;
+    rating: number;
+    comment: string;
+    createdAt: string;
+    authorLabel: string;
+    origin: string;
+    destination: string;
+    vehicleLabel: string;
+    servicePurpose: string | null;
+};
+
+export const publicAPI = {
+    getVehiclePricing: async () =>
+        fetchAPI('/public/vehicle-pricing') as Promise<{
+            vehiclePricing: PublicVehiclePricing;
+        }>,
+    getHomepageStats: async () =>
+        fetchAPI('/public/stats') as Promise<PublicHomepageStats>,
+    getLatestReviews: async (limit = 10) =>
+        fetchAPI(`/public/reviews${toQuery({ limit })}`) as Promise<{
+            reviews: PublicReview[];
+        }>,
+};
+
 export const profileAPI = {
     getMe: async () => fetchAPI('/profile/me'),
     update: async (formData: FormData) =>

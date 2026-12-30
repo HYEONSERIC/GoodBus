@@ -1,0 +1,119 @@
+/* "이런 날에 부르세요" 창문버스 합성 — 스큐/클립패스/풀블리드 네거티브 마진처럼
+   Tailwind 유틸리티만으로 표현하기 번거로운 부분만 모았다. */
+
+.busWrap {
+    --dx: 56px;
+    --dy: 34px;
+    position: relative;
+    margin-right: var(--dx);
+    margin-top: clamp(66px, 6.4vw, 84px);
+    background: #ffffff;
+    border-radius: 0 0 0 12px;
+}
+
+@media (max-width: 860px) {
+    .busWrap {
+        --dx: 26px;
+        --dy: 18px;
+        margin-top: 46px;
+    }
+}
+
+.busRoof {
+    position: absolute;
+    left: 0;
+    right: calc(var(--dx) * -1);
+    top: calc(var(--dy) * -1);
+    height: var(--dy);
+    background: linear-gradient(90deg, #c8d8fa, #d8e4fd);
+    clip-path: polygon(
+        var(--dx) 0,
+        100% 0,
+        calc(100% - var(--dx)) 100%,
+        0 100%
+    );
+}
+
+.busFrontPanel {
+    position: absolute;
+    left: 100%;
+    top: calc(var(--dy) * -1);
+    width: var(--dx);
+    height: calc(100% + var(--dy));
+}
+
+.busWheel {
+    position: absolute;
+    bottom: -23px;
+    width: 68px;
+    height: 68px;
+}
+
+.busWheelLeft {
+    left: 13%;
+}
+
+.busWheelRight {
+    right: 17%;
+}
+
+@media (max-width: 860px) {
+    .busWheel {
+        width: 60px;
+        height: 60px;
+        bottom: -20px;
+    }
+}
+
+.groundStrip {
+    height: 8px;
+    margin: 23px -2000px 0;
+    background: #26365f;
+}
+
+@media (max-width: 860px) {
+    .groundStrip {
+        margin-top: 20px;
+    }
+}
+
+/* 후기 티켓 가로 스크롤 — 스크롤바만 숨긴다 */
+.ticketRow {
+    scrollbar-width: none;
+}
+
+.ticketRow::-webkit-scrollbar {
+    display: none;
+}
+
+/* 티켓 상단 펀치홀 + 점선 절취선 */
+.ticketPerforation {
+    position: relative;
+    height: 20px;
+}
+
+.ticketPerforation i {
+    position: absolute;
+    top: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: #eaf1ff;
+    font-style: normal;
+}
+
+.ticketPerforation i:first-child {
+    left: -10px;
+}
+
+.ticketPerforation i:last-child {
+    right: -10px;
+}
+
+.ticketPerforation b {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 9px;
+    border-top: 2px dashed #8fa3cf;
+}
