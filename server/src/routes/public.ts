@@ -17,8 +17,11 @@ router.use(publicReadRateLimiter);
 /** 차종(대형/우등/미니)별 최저가 — 낙찰된 입찰가 중 최솟값. 아직 낙찰 사례가 없으면 null. */
 router.get('/vehicle-pricing', async (req, res) => {
     try {
+        // 왕복 여정의 오는 편은 요금이 가는 편 낙찰가에 이미 포함돼 있어
+        // price:0으로 자동 낙찰 처리된다(trips.ts의 왕복 자동 낙찰 참고) —
+        // 실제 가격이 아니므로 최저가 집계에서 제외해야 한다.
         const awardedBids = await prisma.bid.findMany({
-            where: { status: 'awarded' },
+            where: { status: 'awarded', price: { gt: 0 } },
             select: { price: true, trip: { select: { busSize: true } } },
         });
 
